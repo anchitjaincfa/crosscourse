@@ -199,8 +199,16 @@ describe("payout states are record-keeping only, and move forward one step", () 
   });
 
   it("a statement in another tenant cannot be approved", async () => {
-    const { repos } = harness(FIXTURE_CORPUS);
+    // The repository is composed WITH an AuthContext, so the foreign tenant has
+    // to be the one that composed it. (Passing a foreign ctx as an argument
+    // would prove nothing: the contract's ctx parameter is documentation, the
+    // closed-over one is the authority.)
     const foreignCtx: AuthContext = { ...operator, tenantId: asId<"Tenant">("tnt_other") };
+    const repos = buildRepositories({
+      ctx: foreignCtx,
+      transport: createMemoryTransport(rowsFromCorpus(FIXTURE_CORPUS)),
+      writable: true,
+    });
     const outcome = await repos.ledger.setPayoutState(foreignCtx, FIXTURE_IDS.sellerStatementId, "approved");
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.refusedBecause).toBe("TENANT_MISMATCH");

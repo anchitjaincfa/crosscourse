@@ -25,17 +25,22 @@ export interface SettlementValidator {
 
 /** Sums the reported settlement lines, in bigint minor units. Never a float. */
 export function reportedNetOf(event: LedgerEvent): Money {
-  if (event.kind === "sale_reported" || event.kind === "refund_reported" || event.kind === "chargeback_reported") {
-    let total = 0n;
-    let currency = REPORTING_CURRENCY as string;
-    for (const line of event.lines) {
-      currency = line.amount.currency;
-      total += BigInt(line.amount.minor);
+  switch (event.kind) {
+    case "sale_reported":
+    case "refund_reported":
+    case "chargeback_reported": {
+      let total = 0n;
+      let currency: string = REPORTING_CURRENCY;
+      for (const line of event.lines) {
+        currency = line.amount.currency;
+        total += BigInt(line.amount.minor);
+      }
+      return money(total, currency);
     }
-    return money(total, currency);
+    default:
+      // reserve_held, reserve_released, payout_marked, withholding_declared
+      return event.amount;
   }
-  if (event.kind === "reserve_held" || event.kind === "reserve_released") return event.amount;
-  return event.amount;
 }
 
 export const UNVALIDATED_VALIDATOR: SettlementValidator = {

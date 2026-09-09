@@ -192,11 +192,32 @@ export function partyIdsOf(event: LedgerEvent): readonly string[] {
 }
 
 function eventCurrency(event: LedgerEvent): string {
-  if (event.kind === "sale_reported") return event.gross.currency;
-  if (event.kind === "refund_reported" || event.kind === "chargeback_reported") {
-    return event.lines[0]?.amount.currency ?? REPORTING_CURRENCY;
+  switch (event.kind) {
+    case "sale_reported":
+      return event.gross.currency;
+    case "refund_reported":
+    case "chargeback_reported":
+      return event.lines[0]?.amount.currency ?? REPORTING_CURRENCY;
+    default:
+      return event.amount.currency;
   }
-  return event.amount.currency;
+}
+
+/**
+ * Sale, refund and chargeback events carry LINES, not one scalar amount, so
+ * `amount_minor` is null for them; the lines live in the payload and the
+ * reported net is derived from them. Reserve, payout and withholding events
+ * carry a single amount.
+ */
+function eventAmountMinor(event: LedgerEvent): string | null {
+  switch (event.kind) {
+    case "sale_reported":
+    case "refund_reported":
+    case "chargeback_reported":
+      return null;
+    default:
+      return event.amount.minor;
+  }
 }
 
 export const ledgerEventRow = (event: LedgerEvent): Row => ({
@@ -207,9 +228,7 @@ export const ledgerEventRow = (event: LedgerEvent): Row => ({
   occurred_at: event.occurredAt,
   imported_at: event.importedAt,
   currency: eventCurrency(event),
-  amount_minor: event.kind === "sale_reported" ? null
-    : event.kind === "refund_reported" || event.kind === "chargeback_reported" ? null
-    : event.amount.minor,
+  amount_minor: eventAmountMinor(event),
   gross_minor: event.kind === "sale_reported" ? event.gross.minor : null,
   party_ids: partyIdsOf(event),
   payload: event,

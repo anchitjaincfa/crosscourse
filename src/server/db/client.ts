@@ -53,10 +53,13 @@ export function getDatabaseClient(env: Env = processEnv()): SupabaseClient | nul
   ) {
     return cached.client;
   }
+  // supabase-js parameterises SupabaseClient on the LITERAL schema name, and
+  // ours is a runtime string from the environment. Widening the handle once
+  // here is better than threading a schema generic through every repository.
   const client = createClient(config.url, config.key, {
     db: { schema: config.schema },
     auth: { persistSession: false, autoRefreshToken: false },
-  });
+  }) as unknown as SupabaseClient;
   cached = { config, client };
   return client;
 }
