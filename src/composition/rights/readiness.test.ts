@@ -477,17 +477,25 @@ describe("corpus: the highlighted cell is the cell the gate blocked on", () => {
     expect(c.clearanceResult.reasonCode).toBe("CLEARANCE_OK");
   });
 
-  it("points at the synthetic-voice consent for the es-MX edition", () => {
+  it("points at the synthetic-voice licence cell for the es-MX edition", () => {
     const c = corpusCase("edn_sql_analytics_es_mx_v1");
     expect(c.readiness.state).toBe("blocked");
-    expect(c.readiness.voiceConsentBlocking).toBe(true);
-    expect(c.rightsResult.reasonCode).toBe("RIGHTS_NO_VOICE_CONSENT");
-    // The licence cell for synthetic_voice is ALSO only requested, and the
-    // matrix must say so rather than hiding it behind the consent artifact.
+
+    // TWO things are unmet on this edition and the order matters. The gate
+    // returns on the FIRST required right that is not granted, so the reason
+    // code is RIGHTS_MISSING for the synthetic_voice DECLARATION — it never
+    // reaches the consent check, which would have said RIGHTS_NO_VOICE_CONSENT.
+    // The surface therefore has to show both: the licence cell is what the gate
+    // blocked on, and the consent is a second requirement that is also unmet.
+    expect(c.rightsResult.reasonCode).toBe("RIGHTS_MISSING");
+
     const cell = c.matrix.find((r) => r.right === "synthetic_voice");
     expect(cell?.required).toBe(true);
     expect(cell?.resolvedState).toBe("requested");
     expect(cell?.blocking).toBe(true);
+    expect(c.readiness.blockingRights).toEqual(["synthetic_voice"]);
+    expect(c.readiness.voiceConsentBlocking).toBe(true);
+    expect(c.readiness.blockingAssetIds).toHaveLength(0);
   });
 
   it("points at the undecided asset for the id-ID edition, and at nothing else", () => {
