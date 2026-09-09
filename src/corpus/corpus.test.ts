@@ -11,6 +11,7 @@ import {
   OFFER_OWNERSHIP,
   OPPORTUNITIES,
   PARTNERS,
+  COMPLIANCE_SIGNOFFS,
   PIPELINE_STAGE_ROWS,
   REVIEWERS,
   RIGHTS_DECLARATIONS,
@@ -21,11 +22,13 @@ import {
   contactablePartnersInLocale,
   corpusStats,
   declarationsForEdition,
-  hasNativeReviewerSignoff,
+  hasComplianceSignoff,
+  nativeReviewCompleted,
   operatorReceipt,
   validateCorpus,
   voiceConsentForEdition,
 } from "./index";
+import { TERRITORY_BY_EDITION } from "./rights";
 
 const ids = (xs: readonly { id: string }[]): string[] => xs.map((x) => x.id);
 /** Ids are branded, so a literal is never directly comparable. Look up by string. */
@@ -71,6 +74,7 @@ describe("identity", () => {
     expect(dupes(ids(RIGHTS_DECLARATIONS))).toEqual([]);
     expect(dupes(ids(ASSET_CLEARANCES))).toEqual([]);
     expect(dupes(ids(VOICE_CONSENTS))).toEqual([]);
+    expect(dupes(ids(COMPLIANCE_SIGNOFFS))).toEqual([]);
     expect(dupes(ids(ASSUMPTION_SETS))).toEqual([]);
     expect(dupes(OFFER_OWNERSHIP.map((o) => o.editionId))).toEqual([]);
   });
@@ -133,6 +137,7 @@ describe("referential integrity", () => {
     for (const r of RIGHTS_DECLARATIONS) expect(editionIds.has(r.editionId)).toBe(true);
     for (const v of VOICE_CONSENTS) expect(editionIds.has(v.editionId)).toBe(true);
     for (const s of PIPELINE_STAGE_ROWS) expect(editionIds.has(s.editionId)).toBe(true);
+    for (const s of COMPLIANCE_SIGNOFFS) expect(editionIds.has(s.editionId)).toBe(true);
     for (const o of OFFER_OWNERSHIP) expect(editionIds.has(o.editionId)).toBe(true);
   });
 
@@ -147,6 +152,45 @@ describe("referential integrity", () => {
     );
     expect(launched.size).toBeGreaterThanOrEqual(2);
     for (const row of SALES_HISTORY) expect(launched.has(row.editionId)).toBe(true);
+  });
+});
+
+describe("compliance sign-offs are recorded exactly once", () => {
+  /**
+   * The anti-drift invariant. A sign-off used to be readable two ways — a
+   * `ComplianceSignoff` row and a `native_review` stage marked `done` — and the
+   * compliance gate could only see one of them. `ComplianceSignoff` is now the
+   * record; the board is progress. This test makes them unable to disagree.
+   */
+  it("has a sign-off row exactly when native review completed under a named owner", () => {
+    for (const e of EDITIONS) {
+      expect(hasComplianceSignoff(e.id), `sign-off for ${e.id}`).toBe(
+        nativeReviewCompleted(e.id),
+      );
+    }
+  });
+
+  it("names a reviewer and a territory on every sign-off", () => {
+    expect(COMPLIANCE_SIGNOFFS.length).toBeGreaterThanOrEqual(3);
+    for (const s of COMPLIANCE_SIGNOFFS) {
+      expect(s.reviewerName.trim(), s.id).not.toBe("");
+      expect(s.territory.length).toBeGreaterThanOrEqual(2);
+      /* Territory must match the edition's rights territory, or a sign-off
+         would clear claims for a country the licence never covered. */
+      expect(s.territory).toBe(TERRITORY_BY_EDITION[s.editionId]);
+    }
+  });
+
+  it("resolves every declared reviewerId to a reviewer row", () => {
+    const reviewerIds = new Set<string>(ids(REVIEWERS));
+    for (const s of COMPLIANCE_SIGNOFFS) {
+      if (s.reviewerId === undefined) continue;
+      expect(reviewerIds.has(s.reviewerId), `reviewer for ${s.id}`).toBe(true);
+    }
+  });
+
+  it("leaves the regulated hi-IN edition unsigned, so the compliance gate has work", () => {
+    expect(hasComplianceSignoff("edn_personal_finance_hi_in_v1")).toBe(false);
   });
 });
 
@@ -198,7 +242,7 @@ describe("the gates have something real to catch", () => {
     const opp = find(OPPORTUNITIES, "opp_personal_finance_hi_in");
     const course = find(COURSES, opp?.courseId ?? "");
     expect(course?.regulatedClaims).toBe(true);
-    expect(hasNativeReviewerSignoff("edn_personal_finance_hi_in_v1")).toBe(false);
+    expect(hasComplianceSignoff("edn_personal_finance_hi_in_v1")).toBe(false);
     /* And no hi-IN reviewer claims regulated-claims credibility. */
     const hiReviewers = REVIEWERS.filter((r) => r.locale === "hi-IN");
     expect(hiReviewers.length).toBeGreaterThan(0);
@@ -258,7 +302,7 @@ describe("the canonical lifecycle fixture", () => {
     expect(eligible?.eligible).toBe(true);
 
     /* compliance: not a regulated category, and signed off anyway */
-    expect(hasNativeReviewerSignoff(editionId)).toBe(true);
+    expect(hasComplianceSignoff(editionId)).toBe(true);
 
     /* partner */
     expect(contactablePartnersInLocale("pt-BR").length).toBeGreaterThan(0);

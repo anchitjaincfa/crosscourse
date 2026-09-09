@@ -47,8 +47,12 @@ const attachment = (label: string, slug: string): AttachmentRef =>
     recordedAt: isoInstant("2026-06-01T10:00:00.000Z"),
   });
 
-/** Territory the edition is licensed for, derived from the opportunity locale. */
-const TERRITORY_BY_EDITION: Readonly<Record<string, string>> = {
+/**
+ * Territory the edition is licensed for, derived from the opportunity locale.
+ * Exported because a rights grant, a compliance sign-off and a gate evaluation
+ * must all mean the same territory for the same edition.
+ */
+export const TERRITORY_BY_EDITION: Readonly<Record<string, string>> = {
   edn_negotiation_pt_br_v1: "BR",
   edn_b2b_sales_es_es_v1: "ES",
   edn_sql_analytics_es_mx_v1: "MX",

@@ -38,6 +38,7 @@ export * from "./markets";
 export * from "./partners";
 export * from "./opportunities";
 export * from "./rights";
+export * from "./compliance";
 export * from "./assumptions";
 export * from "./sales-history";
 
@@ -52,6 +53,7 @@ import {
   PIPELINE_STAGE_ROWS,
 } from "./opportunities";
 import { ASSET_CLEARANCES, RIGHTS_DECLARATIONS, VOICE_CONSENTS } from "./rights";
+import { COMPLIANCE_SIGNOFFS } from "./compliance";
 import { ASSUMPTION_SETS, COST_INPUTS, FUNNEL_INPUTS } from "./assumptions";
 import { SALES_HISTORY, DUPLICATE_ROWS } from "./sales-history";
 
@@ -229,6 +231,22 @@ const zVoiceConsent = z.object({
   attachment: zAttachment.optional(),
 });
 
+/**
+ * A sign-off with an unnamed reviewer is not a sign-off, so the reviewer name
+ * is checked as non-empty AFTER trimming — the compliance gate trims too, and a
+ * row of spaces must fail here rather than silently pass a gate.
+ */
+const zComplianceSignoff = z.object({
+  id: zNonEmpty,
+  tenantId: zNonEmpty,
+  editionId: zNonEmpty,
+  reviewerName: z.string().refine((v) => v.trim() !== "", "an anonymous sign-off is not a sign-off"),
+  reviewerId: z.string().optional(),
+  territory: z.string().min(2),
+  signedAt: zIsoInstant,
+  note: z.string().optional(),
+});
+
 const zOfferOwnership = z.object({
   editionId: zNonEmpty,
   producerOfRecord: zNonEmpty,
@@ -319,6 +337,7 @@ export function validateCorpus(): void {
     { label: "RIGHTS_DECLARATIONS", rows: RIGHTS_DECLARATIONS, schema: zRightsDeclaration },
     { label: "ASSET_CLEARANCES", rows: ASSET_CLEARANCES, schema: zAssetClearance },
     { label: "VOICE_CONSENTS", rows: VOICE_CONSENTS, schema: zVoiceConsent },
+    { label: "COMPLIANCE_SIGNOFFS", rows: COMPLIANCE_SIGNOFFS, schema: zComplianceSignoff },
     { label: "ASSUMPTION_SETS", rows: ASSUMPTION_SETS, schema: zAssumptionSet },
     { label: "COST_INPUTS", rows: Object.values(COST_INPUTS), schema: zCostInputs },
     { label: "FUNNEL_INPUTS", rows: Object.values(FUNNEL_INPUTS), schema: zFunnelInputs },
@@ -360,6 +379,7 @@ export interface CorpusStats {
   readonly rightsDeclarations: number;
   readonly assetClearances: number;
   readonly voiceConsents: number;
+  readonly complianceSignoffs: number;
   readonly assumptionSets: number;
   readonly salesRows: number;
   readonly duplicateRows: number;
@@ -390,6 +410,7 @@ export function corpusStats(): CorpusStats {
     rightsDeclarations: RIGHTS_DECLARATIONS.length,
     assetClearances: ASSET_CLEARANCES.length,
     voiceConsents: VOICE_CONSENTS.length,
+    complianceSignoffs: COMPLIANCE_SIGNOFFS.length,
     assumptionSets: ASSUMPTION_SETS.length,
     salesRows: SALES_HISTORY.length,
     duplicateRows: DUPLICATE_ROWS.length,
