@@ -14,6 +14,7 @@
  */
 import { can } from "@/contracts";
 import type {
+  AssumptionSet,
   AuthContext,
   Experiment,
   ForecastSnapshot,
@@ -118,7 +119,13 @@ export interface ForecastsWorkspace {
   readonly snapshots: readonly ForecastSnapshot[];
   readonly experiments: readonly Experiment[];
   readonly journals: readonly JournalEntry[];
-  readonly assumptionSetNames: ReadonlyMap<string, string>;
+  /**
+   * NOTE: a ForecastSnapshot carries no assumptionSetId — the set's name and
+   * version live inside the frozen canonical input JSON, and record-addressing
+   * ids are excluded from the digest on purpose. These are listed so a surface
+   * can show what is available, not so it can join one to a snapshot.
+   */
+  readonly assumptionSets: readonly AssumptionSet[];
 }
 
 export async function loadForecastsWorkspace(ctx: AuthContext): Promise<ForecastsWorkspace> {
@@ -129,16 +136,7 @@ export async function loadForecastsWorkspace(ctx: AuthContext): Promise<Forecast
     repos.ledger.listJournals(ctx),
     repos.forecasts.listAssumptionSets(ctx),
   ]);
-  return {
-    ctx,
-    writable: storageIsWritable(),
-    snapshots,
-    experiments,
-    journals,
-    assumptionSetNames: new Map<string, string>(
-      assumptionSets.map((a) => [String(a.id), `${a.name} v${a.version}`] as [string, string]),
-    ),
-  };
+  return { ctx, writable: storageIsWritable(), snapshots, experiments, journals, assumptionSets };
 }
 
 export interface PortalWorkspace {

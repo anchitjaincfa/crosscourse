@@ -186,7 +186,7 @@ describe("assembleStatement", () => {
       declaredRatePpm: 93_545,
       declaredBasis: "Producer residual",
     };
-    const { statement } = assembleStatement({
+    const { statement, withholding } = assembleStatement({
       ...base,
       events: [sale("led_a", "2026-10-01T12:00:00.000Z"), declaration],
       reconciliation: [recon("led_a", "matched", "MATCHED")],
@@ -194,6 +194,10 @@ describe("assembleStatement", () => {
     });
     expect(statement.withholdingDeclared.minor).toBe("200");
     expect(statement.netPayable.minor).toBe("1938");
+    // The reported rate is the one the operator declared on the event, not the
+    // argument that was ignored and not a placeholder zero.
+    expect(withholding.declaredRatePpm).toBe(93_545);
+    expect(withholding.declaredBasis).toBe("Producer residual");
   });
 
   it("ignores events belonging to another tenant", () => {

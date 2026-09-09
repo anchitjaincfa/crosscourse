@@ -198,6 +198,12 @@ export function assembleStatement(input: AssemblyInput): AssembledStatement {
   let saleCount = 0;
   let refundCount = 0;
   let withholdingCount = 0;
+  // Carried off the declaration event so the surface reports the rate the
+  // operator actually declared. Reporting 0 here because the amount arrived on
+  // an event rather than as an argument would be a silently wrong figure in a
+  // field named `declaredRatePpm`.
+  let declaredRatePpmOnEvent: Ppm | null = null;
+  let declaredBasisOnEvent: string | null = null;
 
   for (const event of included) {
     if (event.kind === "sale_reported") {
@@ -213,6 +219,8 @@ export function assembleStatement(input: AssemblyInput): AssembledStatement {
       refundCount += 1;
     } else if (event.kind === "withholding_declared") {
       declaredWithholdingMinor += partyShareOf(event, partyId);
+      if (declaredRatePpmOnEvent === null) declaredRatePpmOnEvent = event.declaredRatePpm;
+      if (declaredBasisOnEvent === null) declaredBasisOnEvent = event.declaredBasis;
       withholdingCount += 1;
     }
   }
@@ -225,8 +233,9 @@ export function assembleStatement(input: AssemblyInput): AssembledStatement {
     withholdingCount > 0
       ? {
           basis,
-          declaredRatePpm: 0,
-          declaredBasis: input.declaredBasis ?? "Declared by the operator on the ledger",
+          declaredRatePpm: declaredRatePpmOnEvent ?? 0,
+          declaredBasis:
+            declaredBasisOnEvent ?? input.declaredBasis ?? "Declared by the operator on the ledger",
           amount: money(declaredWithholdingMinor),
           netAfterWithholding: money(toMinor(basis) - declaredWithholdingMinor),
           formula: `${declaredWithholdingMinor} minor declared directly on ${withholdingCount} withholding event(s)`,
