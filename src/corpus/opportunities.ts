@@ -316,7 +316,14 @@ export const EDITIONS: readonly Edition[] = Object.freeze<Edition[]>([
     tenantId: TENANT_ID,
     opportunityId: oid("opp_ux_research_ja_jp"),
     tier: "subtitles",
-    channel: "udemy_marketplace",
+    /**
+     * hotmart_marketplace, not udemy_marketplace, ON PURPOSE. This edition must
+     * block on the PARTNER gate and nothing else, and `udemy_marketplace` has no
+     * eligibility rule on file, so the channel gate fails closed with
+     * CHANNEL_NO_RULE as well — two blocks, and the partner gate can no longer be
+     * tested without the channel gate masking it.
+     */
+    channel: "hotmart_marketplace",
     sourceVersion: "2026.02",
     status: "planned",
   },
@@ -498,11 +505,15 @@ export const stagesForEdition = (editionId: string): readonly PipelineStage[] =>
   PIPELINE_STAGE_ROWS.filter((s) => s.editionId === editionId);
 
 /**
- * A `native_review` stage marked `done` with a named owner is how this corpus
- * records a NAMED NATIVE REVIEWER SIGN-OFF. That is the human quality gate the
- * contract insists on; there is no automated substitute for it.
+ * PROGRESS, NOT SIGN-OFF. A `native_review` stage marked `done` says the review
+ * work reached that column on the board. It is NOT the record of a named
+ * reviewer's sign-off — that is `ComplianceSignoff`, and the corpus rows live in
+ * `./compliance.ts`. This helper used to be spelled `hasNativeReviewerSignoff()`
+ * and was the second, invisible representation of a fact the compliance gate
+ * reads: the gate could not see it, so every regulated edition would have
+ * blocked. Use `hasComplianceSignoff()` for the sign-off question.
  */
-export const hasNativeReviewerSignoff = (editionId: string): boolean =>
+export const nativeReviewCompleted = (editionId: string): boolean =>
   PIPELINE_STAGE_ROWS.some(
     (s) =>
       s.editionId === editionId &&

@@ -27,9 +27,9 @@ import {
   type AssetClearance,
   type Channel,
   type ChannelEligibilityRule,
+  type ComplianceSignoff,
   type Course,
   type Edition,
-  type EditionId,
   type GateKind,
   type GateReasonCode,
   type GateReport,
@@ -75,21 +75,12 @@ export type ChannelEligibilityPort = (query: {
 /* ------------------------------------------------------------------- inputs */
 
 /**
- * A named reviewer's sign-off on regulated claims for one territory.
- *
- * `src/contracts` has no entity for this (it has `Reviewer`, which is a person,
- * not an act of sign-off), so the gate declares the minimum shape it needs as an
- * input. It is an input record, not new domain vocabulary: it introduces no
- * enum, no reason code and no status of its own.
+ * A named reviewer's sign-off on regulated claims is `ComplianceSignoff`, from
+ * `@/contracts`. This module used to declare its own `RegulatedClaimsSignoff`
+ * for the same fact while `src/corpus` encoded it as a completed `native_review`
+ * pipeline stage; wired together the gate would have seen zero sign-offs and
+ * blocked every regulated edition. One fact, one type, declared in contracts.
  */
-export interface RegulatedClaimsSignoff {
-  readonly id: string;
-  readonly editionId: EditionId;
-  /** Must be non-empty: an anonymous sign-off is not a sign-off. */
-  readonly reviewerName: string;
-  readonly territory: string;
-  readonly signedAt: ISOInstant;
-}
 
 /** Only the course facts the gates actually read. */
 export type GateCourse = Pick<Course, "id" | "decayClass" | "regulatedClaims">;
@@ -111,7 +102,7 @@ export interface GateInput {
   readonly sourceAssets: readonly SourceAsset[];
   readonly clearances: readonly AssetClearance[];
   readonly partners: readonly Partner[];
-  readonly signoffs: readonly RegulatedClaimsSignoff[];
+  readonly signoffs: readonly ComplianceSignoff[];
   /**
    * Months of trading the plan needs before it recovers its production outlay.
    * Supplied by the caller from the forecast; the gate never computes it.
@@ -120,18 +111,13 @@ export interface GateInput {
   readonly channelPort: ChannelEligibilityPort;
 }
 
-/** A gate report that also says whether the gates were assessed at all. */
-export interface GateEvaluation extends GateReport {
-  readonly stage: OpportunityStage;
-  /**
-   * `false` for a prospect: the report is EMPTY, not a pass and not a block.
-   * `allPass` is `false` in that case only because the type demands a boolean;
-   * it must never be read as "blocked".
-   */
-  readonly evaluated: boolean;
-  readonly note?: string;
-}
-
+/**
+ * Why there is no `GateEvaluation` wrapper any more: `GateReport` itself now
+ * carries `evaluated`, so a second type existed only to add the same flag twice.
+ * A caller that wants the prospect explanation renders
+ * `PROSPECT_NOT_ASSESSED_NOTE` when `evaluated` is `false`; the sentence is one
+ * constant rather than a string copied onto every report.
+ */
 export const PROSPECT_NOT_ASSESSED_NOTE =
   "Gates are evaluated at commit only. This opportunity is not committed, so no " +
   "gate was assessed: this report is empty, which is neither a pass nor a block.";
@@ -415,38 +401,24 @@ const GATE_FNS: readonly ((i: GateInput) => GateResult)[] = [
  * Evaluate every gate. Committed editions only — a prospect gets an empty,
  * explicitly not-assessed report.
  */
-export function evaluateGates(input: GateInput): GateEvaluation {
+export function evaluateGates(input: GateInput): GateReport {
   if (input.stage !== "committed") {
     return {
       editionId: input.edition.id,
-      stage: input.stage,
       evaluated: false,
       results: [],
       allPass: false,
       blockedCount: 0,
-      note: PROSPECT_NOT_ASSESSED_NOTE,
     };
   }
   const results = GATE_FNS.map((fn) => fn(input));
   const blockedCount = results.filter((r) => r.status === "blocked").length;
   return {
     editionId: input.edition.id,
-    stage: input.stage,
     evaluated: true,
     results,
     allPass: blockedCount === 0,
     blockedCount,
-  };
-}
-
-/** The plain `GateReport` shape, for callers that only need the contract type. */
-export function gateReport(input: GateInput): GateReport {
-  const e = evaluateGates(input);
-  return {
-    editionId: e.editionId,
-    results: e.results,
-    allPass: e.allPass,
-    blockedCount: e.blockedCount,
   };
 }
 

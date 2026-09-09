@@ -172,12 +172,12 @@ export interface LaunchReadiness {
  * assessed" is not "passed".
  */
 export function launchReadiness(args: {
-  readonly gates: GateReport & { readonly evaluated?: boolean };
+  readonly gates: GateReport;
   readonly quality: readonly QualityCheckResult[];
 }): LaunchReadiness {
   const blockers: string[] = [];
 
-  if (args.gates.evaluated === false) {
+  if (!args.gates.evaluated) {
     blockers.push("Feasibility gates have not been evaluated (opportunity is not committed).");
   }
   for (const g of args.gates.results) {

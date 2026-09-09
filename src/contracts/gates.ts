@@ -8,6 +8,9 @@
  * Prospects are never blocked — blocking the top of the funnel would destroy
  * the screening tool.
  */
+import type { ISOInstant, Money } from "./primitives";
+import type { GateReasonCode } from "./reason-codes";
+
 export type GateKind =
   | "rights"
   | "clearance"
@@ -48,17 +51,27 @@ export type GateStatus = "pass" | "blocked";
 export interface GateResult {
   readonly gate: GateKind;
   readonly status: GateStatus;
-  readonly reasonCode: string;
+  /** From the registry in `reason-codes.ts`. Typed so an invented code is a
+   *  compile error rather than a code-review convention. */
+  readonly reasonCode: GateReasonCode;
   readonly reason: string;
   readonly unblockingAction?: string;
   readonly evidenceIds: readonly string[];
-  readonly evaluatedAt: string;
+  readonly evaluatedAt: ISOInstant;
   readonly ruleSnapshotId?: string;
 }
 
 export interface GateReport {
   readonly editionId: string;
   readonly results: readonly GateResult[];
+  /**
+   * Whether the gates were assessed at all. Gates are commit-only, so a
+   * PROSPECT report is neither a pass nor a block — and `allPass` alone reads
+   * `false` there, which a UI would render as "blocked". Always branch on this
+   * first; it is the difference between "we checked and it failed" and "we have
+   * not checked yet".
+   */
+  readonly evaluated: boolean;
   readonly allPass: boolean;
   readonly blockedCount: number;
 }
@@ -158,9 +171,9 @@ export interface PipelineStage {
   readonly status: StageStatus;
   readonly ownerName?: string;
   readonly studioHours: number;
-  readonly cost: { readonly currency: string; readonly minor: string };
+  readonly cost: Money;
   readonly slaDays: number;
-  readonly startedAt?: string;
-  readonly completedAt?: string;
+  readonly startedAt?: ISOInstant;
+  readonly completedAt?: ISOInstant;
   readonly note?: string;
 }

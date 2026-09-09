@@ -152,7 +152,7 @@ describe("SLA breach detection", () => {
 });
 
 describe("launch readiness", () => {
-  const passingGates: GateReport & { evaluated: boolean } = {
+  const passingGates: GateReport = {
     editionId: "edn_negotiation_pt_br_v1",
     evaluated: true,
     allPass: true,
@@ -164,7 +164,7 @@ describe("launch readiness", () => {
         reasonCode: "RIGHTS_OK",
         reason: "ok",
         evidenceIds: [],
-        evaluatedAt: "2026-10-01T12:00:00.000Z",
+        evaluatedAt: isoInstant("2026-10-01T12:00:00.000Z"),
       },
     ],
   };
@@ -182,7 +182,7 @@ describe("launch readiness", () => {
   });
 
   it("refuses with GATE_BLOCKED while a gate is blocked", () => {
-    const gates: GateReport & { evaluated: boolean } = {
+    const gates: GateReport = {
       ...passingGates,
       allPass: false,
       blockedCount: 1,
@@ -193,7 +193,7 @@ describe("launch readiness", () => {
           reasonCode: "PARTNER_NONE",
           reason: "No declared, contactable partner in this locale.",
           evidenceIds: [],
-          evaluatedAt: "2026-10-01T12:00:00.000Z",
+          evaluatedAt: isoInstant("2026-10-01T12:00:00.000Z"),
         },
       ],
     };

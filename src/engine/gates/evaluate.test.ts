@@ -10,6 +10,7 @@ import {
   type AssetClearance,
   type Channel,
   type ChannelEligibilityRule,
+  type ComplianceSignoff,
   type EditionId,
   type GateResult,
   type Partner,
@@ -22,12 +23,11 @@ import {
   type VoiceConsent,
 } from "@/contracts";
 import {
+  PROSPECT_NOT_ASSESSED_NOTE,
   type ChannelEligibilityPort,
   type GateInput,
-  type RegulatedClaimsSignoff,
   channelGate,
   evaluateGates,
-  gateReport,
 } from "./evaluate";
 
 /* --------------------------------------------------------------- fixtures */
@@ -106,6 +106,20 @@ const PARTNER: Partner = {
   paymentRails: ["pix"],
   evidence: [prov],
 };
+
+/** A named reviewer's sign-off, in the ONE contract type for that fact. */
+const complianceSignoff = (
+  id: string,
+  over: Partial<ComplianceSignoff> = {},
+): ComplianceSignoff => ({
+  id: asId<"ComplianceSignoff">(id),
+  tenantId: TENANT,
+  editionId: EDITION,
+  reviewerName: "Ana Lima",
+  territory: TERRITORY,
+  signedAt: AT,
+  ...over,
+});
 
 const channelRule = (
   channel: Channel,
@@ -196,7 +210,9 @@ describe("prospects", () => {
       expect(report.evaluated).toBe(false);
       expect(report.results).toEqual([]);
       expect(report.blockedCount).toBe(0);
-      expect(report.note).toMatch(/neither a pass nor a block/);
+      /* The explanation is one constant, rendered by callers when
+         `evaluated` is false; it is not copied onto every report. */
+      expect(PROSPECT_NOT_ASSESSED_NOTE).toMatch(/neither a pass nor a block/);
     }
   });
 
@@ -350,13 +366,7 @@ describe("blocking paths, one reason code each", () => {
   });
 
   it("COMPLIANCE_UNSIGNED when the sign-off is for another territory", () => {
-    const signoff: RegulatedClaimsSignoff = {
-      id: "sgn_1",
-      editionId: EDITION,
-      reviewerName: "Ana Lima",
-      territory: "PT",
-      signedAt: AT,
-    };
+    const signoff = complianceSignoff("sgn_1", { reviewerName: "Ana Lima", territory: "PT" });
     const r = codeFor(
       { course: { id: COURSE, decayClass: "medium", regulatedClaims: true }, signoffs: [signoff] },
       "compliance",
@@ -365,13 +375,7 @@ describe("blocking paths, one reason code each", () => {
   });
 
   it("COMPLIANCE_UNSIGNED when the reviewer is unnamed", () => {
-    const signoff: RegulatedClaimsSignoff = {
-      id: "sgn_2",
-      editionId: EDITION,
-      reviewerName: "   ",
-      territory: TERRITORY,
-      signedAt: AT,
-    };
+    const signoff = complianceSignoff("sgn_2", { reviewerName: "   " });
     const r = codeFor(
       { course: { id: COURSE, decayClass: "medium", regulatedClaims: true }, signoffs: [signoff] },
       "compliance",
@@ -380,13 +384,7 @@ describe("blocking paths, one reason code each", () => {
   });
 
   it("passes compliance with a named, in-territory sign-off", () => {
-    const signoff: RegulatedClaimsSignoff = {
-      id: "sgn_3",
-      editionId: EDITION,
-      reviewerName: "Ana Lima",
-      territory: TERRITORY,
-      signedAt: AT,
-    };
+    const signoff = complianceSignoff("sgn_3", { reviewerName: "Ana Lima" });
     const r = codeFor(
       { course: { id: COURSE, decayClass: "medium", regulatedClaims: true }, signoffs: [signoff] },
       "compliance",
@@ -501,9 +499,9 @@ describe("no gate output participates in any score", () => {
   });
 
   it("the report exposes a count of blockers and nothing that could be summed into a rank", () => {
-    const report = gateReport(baseInput());
+    const report = evaluateGates(baseInput());
     expect(Object.keys(report).sort()).toEqual(
-      ["allPass", "blockedCount", "editionId", "results"].sort(),
+      ["allPass", "blockedCount", "editionId", "evaluated", "results"].sort(),
     );
     // blockedCount is a count of hard stops, never a weight: it is not money.
     expect(() => money(BigInt(report.blockedCount))).not.toThrow();

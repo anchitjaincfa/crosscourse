@@ -21,7 +21,14 @@ export const zMoney = z.object({
   minor: z.string().regex(/^-?\d+$/, "money.minor must be a decimal integer string"),
 });
 
-export const zPpm = z.number().int().min(0).max(10_000_000);
+/**
+ * Parts-per-million. SIGNED: `Ppm` is a signed integer and a genuinely negative
+ * rate (a declining trend, a credit) must be able to cross a boundary. The
+ * previous `min(0)` forced callers into ratio encodings to express decline.
+ */
+export const zPpm = z.number().int().min(-10_000_000).max(10_000_000);
+/** Non-negative ppm, for rates that cannot meaningfully go below zero. */
+export const zRatePpm = z.number().int().min(0).max(10_000_000);
 
 export const zProvenance = z.object({
   kind: z.enum(["observed", "declared", "default"]),

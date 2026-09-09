@@ -22,10 +22,15 @@
  * set only, normalised so the largest is 100. It is comparable within the
  * corpus and meaningless outside it.
  *
- * demandTrendPpm — twelve-month demand trend expressed as ppm OF THE PRIOR
- * PERIOD: 1_000_000 ppm is flat, 1_080_000 is +8%, 970_000 is -3%. It is a
- * ratio rather than a delta so it is never negative (ppm is non-negative
- * throughout the contracts).
+ * demandTrendPpm — A RATIO, NOT A DELTA. Twelve-month demand trend expressed as
+ * ppm OF THE PRIOR PERIOD: 1_000_000 ppm is FLAT, 1_080_000 is +8%, 995_000 is
+ * -0.5%. Read as a delta it renders "995,000 ppm growth" for a decline, which is
+ * why this note sits at the definition rather than in a commit message.
+ *
+ * `zPpm` is now SIGNED, so a delta encoding (-5_000 for -0.5%) has become
+ * expressible — but every reader in this repo assumes the ratio, so the encoding
+ * stays until they are all changed together. Changing it here alone would silently
+ * flip the sign of every trend in the product.
  */
 import type { LocaleMarket } from "@/contracts";
 import { ppm } from "@/contracts";
