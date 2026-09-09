@@ -77,10 +77,16 @@ describe("both constraints bind", () => {
   });
 
   it("breaks ties toward fewer editions for the same value", () => {
-    // A alone and B+C are both worth 1000 and both fit: the smaller set wins.
-    const board = [candidate("A", 100, 1000), candidate("B", 100, 500), candidate("C", 100, 500)];
+    // A alone and B+C are both worth 1000 and both fit the 2-hour cap, and no
+    // richer combination fits: the smaller set wins.
+    const board = [
+      candidate("A", 100, 1000, { studioHours: 2 }),
+      candidate("B", 100, 500, { studioHours: 1 }),
+      candidate("C", 100, 500, { studioHours: 1 }),
+    ];
     const r = allocate(board, { budget: money(1000), studioHours: 2 });
     expect(r.chosen.map((c) => c.id)).toEqual(["A"]);
+    expect(r.totalValue).toEqual(money(1000));
   });
 });
 
