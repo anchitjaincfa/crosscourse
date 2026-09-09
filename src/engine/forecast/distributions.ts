@@ -209,7 +209,17 @@ export function binomial(rng: Rng, n: number, p: number): number {
     // Geometric skipping on the smaller tail, then mirror. Expected iterations
     // are n*q, NOT n: a per-trial loop here would make a 1e6-visit month with a
     // 1e-5 conversion rate cost a million random draws.
-    const logq = Math.log(1 - q);
+    // log1p(-q), NOT log(1 - q). Once q falls below ~1.1e-16, `1 - q` rounds to
+    // exactly 1.0 and log() returns 0 — which makes the step below -Infinity and
+    // this loop never terminate. A Beta-distributed rate with a D-grade evidence
+    // kappa can absolutely produce a q that small, so this was a real hang, not a
+    // theoretical one. log1p keeps full precision near zero.
+    const logq = Math.log1p(-q);
+    if (!(logq < 0)) {
+      // q underflowed even log1p. Expected successes are indistinguishable from
+      // zero; mirror the same way the main path would.
+      return q === p ? 0 : trials;
+    }
     let k = 0;
     let i = -1;
     for (;;) {
