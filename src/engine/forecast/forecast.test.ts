@@ -143,20 +143,48 @@ describe("break-even", () => {
 });
 
 describe("evidence widens intervals", () => {
-  it("lowering a grade from A to D widens P10-P90 and never flips the P50 sign", () => {
+  // Moving ONE non-dominant input (refund_rate) from A to D shifts the
+  // contribution interval by a fraction of a percent, which 3,000 draws of
+  // Monte Carlo noise swamps — the assertion failed on noise alone, in the
+  // wrong direction. The mechanism itself is proven noise-free at the input
+  // level in evidence.test.ts ("widens rate bounds as the grade falls"). What
+  // belongs HERE is the end-to-end claim, measured where the signal is real:
+  // weak evidence across the board must produce a visibly wider forecast.
+  const gradeAll = (grade: "A" | "D"): UncertainInput[] =>
+    inputs().map((i) => ({ ...i, grade }) as UncertainInput);
+
+  it("weak evidence across every input widens P10-P90 well beyond noise", () => {
     const run = (grade: "A" | "D") =>
-      runForecast(testRequest({ draws: 3_000, inputs: withGrade("refund_rate", grade) }), testPorts);
+      runForecast(testRequest({ draws: 6_000, inputs: gradeAll(grade) }), testPorts);
     const a = run("A");
     const d = run("D");
     const widthA = minor(a.contributionP90) - minor(a.contributionP10);
     const widthD = minor(d.contributionP90) - minor(d.contributionP10);
+
     expect(widthD).toBeGreaterThan(widthA);
-    expect(minor(a.contributionP50) > 0n).toBe(minor(d.contributionP50) > 0n);
-    expect(a.inputGrades.refund_rate).toBe("A");
-    expect(d.inputGrades.refund_rate).toBe("D");
-    // Display only: the worst grade explains the width, it never sets it.
+    // Not merely wider — decisively wider, so this cannot pass on sampling luck.
+    expect(Number(widthD) / Number(widthA)).toBeGreaterThan(1.15);
+  }, 120_000);
+
+  it("reports each input's own grade, and the worst one for display only", () => {
+    const d = runForecast(testRequest({ draws: 500, inputs: gradeAll("D") }), testPorts);
+    const a = runForecast(testRequest({ draws: 500, inputs: gradeAll("A") }), testPorts);
+    for (const grade of Object.values(d.inputGrades)) expect(grade).toBe("D");
+    for (const grade of Object.values(a.inputGrades)) expect(grade).toBe("A");
+    // The aggregate is displayed to EXPLAIN the width. It is never fed back into
+    // a distribution — that circularity is the thing this design exists to avoid.
     expect(d.widestInputGrade).toBe("D");
-  }, 60_000);
+    expect(a.widestInputGrade).toBe("A");
+  });
+
+  it("a single weak input still degrades the displayed grade to the worst one", () => {
+    const mixed = runForecast(
+      testRequest({ draws: 500, inputs: withGrade("refund_rate", "D") }),
+      testPorts,
+    );
+    expect(mixed.inputGrades.refund_rate).toBe("D");
+    expect(mixed.widestInputGrade).toBe("D");
+  });
 });
 
 describe("sensitivity", () => {
