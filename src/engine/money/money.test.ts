@@ -141,7 +141,9 @@ describe("allocateResidual", () => {
       const shareCount = (next() % 4) + 1;
 
       const shares: number[] = [];
-      let budget = PPM_ONE;
+      // Annotated: PPM_ONE is a literal type, and `let budget = PPM_ONE`
+      // would narrow to 1000000 and make every comparison below unreachable.
+      let budget: number = PPM_ONE;
       for (let s = 0; s < shareCount; s += 1) {
         const share = budget === 0 ? 0 : next() % (budget + 1);
         shares.push(share);
