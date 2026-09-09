@@ -271,6 +271,29 @@ export interface Partner {
   readonly evidence: readonly Provenance[];
 }
 
+/**
+ * A named reviewer's sign-off on a regulated-claims edition, for one territory.
+ *
+ * This type exists because two Wave-1 agents independently invented DIFFERENT
+ * representations of the same fact — one a standalone record, the other a
+ * completed `native_review` pipeline stage. Both compiled, both passed their own
+ * tests, and wired together the compliance gate would have seen no sign-offs at
+ * all and blocked every regulated edition. Vocabulary belongs here, once.
+ *
+ * It records a declaration. It is not a legal or regulatory determination.
+ */
+export interface ComplianceSignoff {
+  readonly id: Id<"ComplianceSignoff">;
+  readonly tenantId: TenantId;
+  readonly editionId: EditionId;
+  /** Must be non-empty: an anonymous sign-off is not a sign-off. */
+  readonly reviewerName: string;
+  readonly reviewerId?: ReviewerId;
+  readonly territory: string;
+  readonly signedAt: ISOInstant;
+  readonly note?: string;
+}
+
 export interface Reviewer {
   readonly id: ReviewerId;
   readonly tenantId: TenantId;

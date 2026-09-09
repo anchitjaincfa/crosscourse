@@ -10,7 +10,7 @@
  * reconciliation result of `unvalidated` and must never reject an authoritative
  * imported transaction.
  */
-import type { Channel } from "./domain";
+import type { Channel, ProductionTier } from "./domain";
 import type { RuleSnapshotId } from "./domain";
 import type { Id, ISODate, ISOInstant, Money, Ppm } from "./primitives";
 
@@ -77,8 +77,9 @@ export interface ChannelEligibilityRule {
   readonly channel: Channel;
   readonly effectiveFrom: ISODate;
   readonly effectiveTo?: ISODate;
-  /** Tiers this channel accepts. */
-  readonly acceptedTiers: readonly string[];
+  /** Tiers this channel accepts. Typed, so a typo in a rule row is a compile
+   *  error rather than a silent rejection of every edition. */
+  readonly acceptedTiers: readonly ProductionTier[];
   /** Extra conditions the operator must satisfy (declared, not verified). */
   readonly requirements: readonly string[];
   readonly source: RuleSource;
