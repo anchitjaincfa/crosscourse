@@ -15,7 +15,8 @@
  *     JSON + a SHA-256 digest. Later corpus edits can never reprice it.
  */
 import type { AssumptionSetId, EditionId, ForecastSnapshotId, OpportunityId, TenantId } from "./domain";
-import type { EvidenceGrade, ISODate, ISOInstant, Money, Ppm, Provenance, RuleSnapshotId } from "./primitives";
+import type { RuleSnapshotId } from "./domain";
+import type { EvidenceGrade, ISODate, ISOInstant, Money, Ppm, Provenance } from "./primitives";
 
 /** A single uncertain input, with the evidence behind it. */
 export type UncertainInput =

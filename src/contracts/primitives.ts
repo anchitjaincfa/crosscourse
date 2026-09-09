@@ -55,7 +55,7 @@ export type Money = { readonly currency: string; readonly minor: string };
 
 const MINOR_RE = /^-?\d+$/;
 
-export function money(minor: bigint | string | number, currency = REPORTING_CURRENCY): Money {
+export function money(minor: bigint | string | number, currency: string = REPORTING_CURRENCY): Money {
   if (typeof minor === "number") {
     if (!Number.isInteger(minor)) throw new TypeError(`money minor must be an integer: ${minor}`);
     return { currency, minor: String(minor) };
@@ -69,7 +69,7 @@ export const ZERO: Money = { currency: REPORTING_CURRENCY, minor: "0" };
 /** Boundary -> engine. */
 export const toMinor = (m: Money): bigint => BigInt(m.minor);
 /** Engine -> boundary. */
-export const fromMinor = (v: bigint, currency = REPORTING_CURRENCY): Money => money(v, currency);
+export const fromMinor = (v: bigint, currency: string = REPORTING_CURRENCY): Money => money(v, currency);
 
 export function sameCurrency(a: Money, b: Money): void {
   if (a.currency !== b.currency) {
@@ -87,7 +87,7 @@ export function subMoney(a: Money, b: Money): Money {
 export function negateMoney(a: Money): Money {
   return money(-toMinor(a), a.currency);
 }
-export function sumMoney(xs: readonly Money[], currency = REPORTING_CURRENCY): Money {
+export function sumMoney(xs: readonly Money[], currency: string = REPORTING_CURRENCY): Money {
   let total = 0n;
   for (const x of xs) {
     if (x.currency !== currency) throw new TypeError(`currency mismatch in sum: ${x.currency}`);

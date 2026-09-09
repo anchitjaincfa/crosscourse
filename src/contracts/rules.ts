@@ -11,8 +11,8 @@
  * imported transaction.
  */
 import type { Channel } from "./domain";
-import type { ISODate, ISOInstant, Money, Ppm, RuleSnapshotId } from "./primitives";
-import type { Id } from "./primitives";
+import type { RuleSnapshotId } from "./domain";
+import type { Id, ISODate, ISOInstant, Money, Ppm } from "./primitives";
 
 export type Platform = "hotmart" | "udemy" | "direct";
 
