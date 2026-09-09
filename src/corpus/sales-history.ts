@@ -40,14 +40,46 @@ const PPM = 1_000_000n;
 const applyPpm = (base: bigint, rate: bigint): bigint => (base * rate + 500_000n) / PPM;
 
 const HOTMART_RATE_PPM = 99_000n;
-const HOTMART_FIXED_MINOR = 100n;
 const AFFILIATE_PPM = 400_000n;
 const CO_PRODUCER_PPM = 600_000n;
 
-/** What the operator (as co-producer) receives from one sale of `gross`. */
-export function operatorReceipt(gross: bigint, hasAffiliate: boolean): bigint {
+/**
+ * Hotmart's fixed per-transaction fee rose from 0.50 to 1.00 USD on 2026-09-21,
+ * when the Player fee merged into it. The rule fixtures in `src/engine/rules`
+ * are effective-dated accordingly.
+ *
+ * This generator previously charged 1.00 on EVERY row regardless of date, so
+ * every pre-change sale reported a receipt 18-30 minor units away from what the
+ * rule in force would have produced, and reconciliation showed 45 spurious
+ * variances. A real platform report reflects the platform's own fee schedule on
+ * the day of the sale, so the corpus must too.
+ *
+ * Keep these in step with `src/engine/rules/fixtures.ts`. A cross-check test
+ * asserts the two agree.
+ */
+export const HOTMART_FEE_CHANGE_DATE = "2026-09-21";
+const HOTMART_FIXED_BEFORE_MINOR = 50n;
+const HOTMART_FIXED_FROM_MINOR = 100n;
+
+/** The fixed fee in force on the day of a sale. */
+export const hotmartFixedFeeOn = (occurredAt: string): bigint =>
+  occurredAt.slice(0, 10) < HOTMART_FEE_CHANGE_DATE
+    ? HOTMART_FIXED_BEFORE_MINOR
+    : HOTMART_FIXED_FROM_MINOR;
+
+/**
+ * What the operator (as co-producer) receives from one sale of `gross`.
+ *
+ * `occurredAt` is required: the fee schedule is effective-dated, and a receipt
+ * computed without a date is wrong for half the corpus.
+ */
+export function operatorReceipt(
+  gross: bigint,
+  hasAffiliate: boolean,
+  occurredAt: string,
+): bigint {
   const rate = applyPpm(gross, HOTMART_RATE_PPM);
-  const net = gross - rate - HOTMART_FIXED_MINOR;
+  const net = gross - rate - hotmartFixedFeeOn(occurredAt);
   const affiliate = hasAffiliate ? applyPpm(net, AFFILIATE_PPM) : 0n;
   const remainder = net - affiliate;
   return applyPpm(remainder, CO_PRODUCER_PPM);
@@ -140,9 +172,10 @@ function buildRows(): readonly ImportRow[] {
         const method = plan.paymentMethods[Math.floor(rnd() * plan.paymentMethods.length)] ?? "card";
         const hasAffiliate = rnd() < 0.62;
         const gross = BigInt(price);
-        const receipt = operatorReceipt(gross, hasAffiliate);
-        monthReceipts += receipt;
         const day = 2 + ((k * 3) % 26);
+        const soldAt = instant(m, day, 9 + (k % 10));
+        const receipt = operatorReceipt(gross, hasAffiliate, soldAt);
+        monthReceipts += receipt;
         const txId = `${plan.idPrefix}_${m.year}${pad(m.month)}_${pad(k, 3)}`;
 
         rows.push({
@@ -150,7 +183,7 @@ function buildRows(): readonly ImportRow[] {
           transactionId: txId,
           transactionVersion: "1",
           eventType: "sale",
-          occurredAt: instant(m, day, 9 + (k % 10)),
+          occurredAt: soldAt,
           editionId: plan.editionId,
           currency: "USD",
           grossMinor: gross.toString(),
