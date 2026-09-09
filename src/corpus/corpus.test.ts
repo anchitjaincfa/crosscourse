@@ -354,15 +354,16 @@ describe("simulated sales history", () => {
   });
 
   it("agrees with the canonical settlement arithmetic", () => {
-    expect(operatorReceipt(canonical.CANONICAL_GROSS_MINOR, true)).toBe(
-      canonical.CANONICAL_OPERATOR_RECEIPT_MINOR,
-    );
+    expect(
+      operatorReceipt(canonical.CANONICAL_GROSS_MINOR, true, "2026-10-01T12:00:00.000Z"),
+    ).toBe(canonical.CANONICAL_OPERATOR_RECEIPT_MINOR);
     for (const row of SALES_HISTORY) {
       if (row.eventType !== "sale") continue;
       if (row.platformAccount === "acct_direct_owned") continue;
       const expected = operatorReceipt(
         BigInt(row.grossMinor),
         row.affiliatePartyId !== undefined,
+        row.occurredAt,
       );
       expect(BigInt(row.operatorReceiptMinor), row.transactionId).toBe(expected);
     }
