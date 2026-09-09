@@ -1,0 +1,48 @@
+name: bootstrap
+
+# GitHub Actions is the workstation, not just CI. Nothing in this repository is
+# ever built on a developer machine, so the lockfile — which must never be
+# hand-authored — is generated here and proved reproducible.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          # setup-node caches by default and FAILS when no lockfile exists yet.
+          package-manager-cache: false
+
+      - name: Generate lockfile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Prove it installs
+        run: npm ci
+
+      - name: Prove it is reproducible
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code -- package-lock.json || {
+            echo "::error::lockfile is not reproducible"; exit 1; }
+
+      - name: Record what actually resolved
+        run: npm ls next react typescript eslint tailwindcss vitest zod || true
+
+      - name: Push generated lockfile
+        run: |
+          git config user.name  "crosscourse-bootstrap"
+          git config user.email "bootstrap@users.noreply.github.com"
+          BR="generated/lockfile-${GITHUB_RUN_ID}"
+          git checkout -b "$BR"
+          git add package-lock.json
+          git commit -m "chore(bootstrap): generate package-lock.json on the runner"
+          git push origin "$BR"
+          echo "pushed $BR"
