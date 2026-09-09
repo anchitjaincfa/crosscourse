@@ -86,6 +86,13 @@ export interface SeedOptions {
   readonly corpus: CorpusProvider;
   /** Injected for tests; defaults to the configured Supabase transport. */
   readonly transport?: Transport;
+  /**
+   * Injected for tests. Without this, a test asserting the no-database path
+   * reads the ambient environment — so it passed in CI (no credentials) and
+   * silently wrote to the LIVE database during a Vercel build, which is how
+   * this seam was found.
+   */
+  readonly env?: Record<string, string | undefined>;
 }
 
 /**
@@ -93,7 +100,7 @@ export interface SeedOptions {
  * database is configured — seeding a read-only demo is a no-op, not an error.
  */
 export async function seedDatabase(options: SeedOptions): Promise<SeedReport> {
-  const transport = options.transport ?? defaultTransport();
+  const transport = options.transport ?? defaultTransport(options.env);
   if (!transport) {
     return {
       ok: false,
@@ -178,7 +185,7 @@ async function insertMissingSnapshots(
   return { inserted, alreadyFrozen };
 }
 
-function defaultTransport(): Transport | null {
-  const client = getDatabaseClient();
+function defaultTransport(env?: Record<string, string | undefined>): Transport | null {
+  const client = env === undefined ? getDatabaseClient() : getDatabaseClient(env);
   return client ? createSupabaseTransport(client) : null;
 }

@@ -103,10 +103,23 @@ describe("database configuration is explicit — there is no silent fallback", (
   });
 
   it("seeding without a database reports the skip instead of pretending", async () => {
-    const report = await seedDatabase({ corpus: FIXTURE_CORPUS });
-    if (!isDatabaseConfigured()) {
-      expect(report.ok).toBe(false);
-      expect(report.skippedBecause).toBe("NO_DATABASE");
-    }
+    // The environment is injected, not ambient. Reading process.env here made
+    // this test pass wherever credentials were absent and, wherever they were
+    // present, quietly seed the LIVE database during a build. A test that
+    // changes behaviour with the environment is asserting nothing.
+    const report = await seedDatabase({ corpus: FIXTURE_CORPUS, env: {} });
+    expect(report.ok).toBe(false);
+    expect(report.skippedBecause).toBe("NO_DATABASE");
+    expect(report.written).toEqual({});
+  });
+
+  it("never touches storage when no database is configured", async () => {
+    const report = await seedDatabase({
+      corpus: FIXTURE_CORPUS,
+      env: { SUPABASE_URL: "", SUPABASE_KEY: "" },
+    });
+    expect(report.skippedBecause).toBe("NO_DATABASE");
+    expect(report.transactionKeysInserted).toBe(0);
+    expect(report.snapshotsInserted).toBe(0);
   });
 });
