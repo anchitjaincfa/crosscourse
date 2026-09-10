@@ -26,7 +26,7 @@ import type {
 import { PIPELINE_STAGES, TIER_LABEL, asId, type StageKind } from "@/contracts";
 import { orderStages, rollupByStage, totalCost, totalStudioHours } from "@/engine/gates/pipeline";
 import { STUDIO_AS_OF, buildBoardRow, sortBoardRows, summariseBoard, type StudioBoardRow, type StudioBoardTotals } from "./board";
-import { complianceSignoffsFor } from "./corpus";
+import { studioComplianceSignoffs } from "./corpus";
 import { eligibilityMatrix, type EligibilityMatrix } from "./eligibility";
 import { assessQuality, measuredResults, type QualityAssessment } from "./quality";
 import { evaluationDate, gateReportFor, studioReadiness, type StudioReadiness } from "./readiness";
@@ -136,9 +136,12 @@ export async function loadEditionStudio(
   const partners = await repos.partners.list(ctx, { locale: opportunity.locale });
   const market = markets.find((m) => m.locale === opportunity.locale);
 
-  /* Sign-offs cannot travel the repository path (see ./corpus). The lookup is
-     restricted to this edition, which the repository has already granted. */
-  const signoffs = complianceSignoffsFor([String(edition.id)]);
+  /* The scoped repository read (see ./corpus). `listComplianceSignoffs`
+     resolves the edition through `editions.get` before returning a row. */
+  const signoffs = await studioComplianceSignoffs(ctx, repos).listComplianceSignoffs(
+    ctx,
+    edition.id,
+  );
   const signoff = signoffs[0];
 
   const ordered = orderStages(stages);
@@ -174,6 +177,9 @@ export async function loadEditionStudio(
     partners,
     signoffs,
     evaluatedAt: STUDIO_AS_OF,
+    // The market row makes the territory come from `LocaleMarket.country`
+    // rather than the locale suffix — the same input the rights surface uses.
+    ...(market === undefined ? {} : { market }),
   });
 
   return {
@@ -261,7 +267,10 @@ export async function loadReviewerDirectory(
 
   const opportunityById = new Map(opportunities.map((o) => [String(o.id), o]));
   const marketByLocale = new Map(markets.map((m) => [m.locale, m]));
-  const signoffs = complianceSignoffsFor(editions.map((e) => String(e.id)));
+  const signoffs = await studioComplianceSignoffs(ctx, repos).listComplianceSignoffsFor(
+    ctx,
+    editions.map((e) => e.id),
+  );
 
   const rows: ReviewerRow[] = [];
   for (const reviewer of reviewers) {

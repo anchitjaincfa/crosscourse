@@ -11,8 +11,10 @@
  */
 import type { AuthContext, Repositories } from "@/contracts";
 import { getDatabaseClient, isDatabaseConfigured } from "../db/client";
-import { createSupabaseRepositories } from "./supabase";
-import { createReadOnlyRepositories } from "./readonly";
+import { getCorpusProvider, type CorpusProvider } from "../corpus-provider";
+import type { ComplianceSignoffRepository } from "./core/compliance-signoffs";
+import { createSupabaseComplianceSignoffs, createSupabaseRepositories } from "./supabase";
+import { createReadOnlyComplianceSignoffs, createReadOnlyRepositories } from "./readonly";
 
 export function repositories(ctx: AuthContext): Repositories {
   const client = isDatabaseConfigured() ? getDatabaseClient() : null;
@@ -20,11 +22,49 @@ export function repositories(ctx: AuthContext): Repositories {
   return createSupabaseRepositories(ctx, client);
 }
 
+/**
+ * `complianceSignoffs(ctx)` — the scoped read for named-reviewer sign-offs.
+ *
+ * A SEPARATE OBJECT, NOT A NEW FIELD ON `Repositories`. `src/contracts` is
+ * frozen, so widening `RightsRepository` is not available; this is the same
+ * mode split as `repositories(ctx)` and the same scoping, exposed alongside it
+ * until a contracts revision folds it in.
+ *
+ * `options.repos` lets a caller that already built a `Repositories` reuse it
+ * (the composition layers pass their own read-only set), and `options.corpus`
+ * supplies the rows when no provider has been injected globally.
+ */
+export function complianceSignoffs(
+  ctx: AuthContext,
+  options: {
+    readonly repos?: Repositories;
+    readonly corpus?: CorpusProvider;
+  } = {},
+): ComplianceSignoffRepository {
+  const corpus = options.corpus ?? getCorpusProvider();
+  const client = isDatabaseConfigured() ? getDatabaseClient() : null;
+  if (client) {
+    return createSupabaseComplianceSignoffs(
+      ctx,
+      client,
+      corpus,
+      options.repos ?? createSupabaseRepositories(ctx, client),
+    );
+  }
+  return createReadOnlyComplianceSignoffs(
+    ctx,
+    corpus,
+    options.repos ?? createReadOnlyRepositories(ctx, corpus),
+  );
+}
+
 /** True when writes will be accepted. This is what the demo banner reads. */
 export const storageIsWritable = (): boolean => isDatabaseConfigured();
 
-export { createReadOnlyRepositories } from "./readonly";
-export { createSupabaseRepositories } from "./supabase";
+export { createReadOnlyComplianceSignoffs, createReadOnlyRepositories } from "./readonly";
+export { createSupabaseComplianceSignoffs, createSupabaseRepositories } from "./supabase";
+export { buildComplianceSignoffRepository } from "./core/compliance-signoffs";
+export type { ComplianceSignoffRepository } from "./core/compliance-signoffs";
 export { buildRepositories } from "./core/factory";
 export type { RepositoryOptions } from "./core/factory";
 export * from "./core/journal-balance";

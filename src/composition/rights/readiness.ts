@@ -23,41 +23,36 @@ import {
   type RightKind,
   type RightsDeclaration,
   type RightsState,
-  type LocaleMarket,
   type SourceAsset,
   type VoiceConsent,
 } from "@/contracts";
+import { territoryMatches } from "@/engine/gates/evaluate";
+import { territoryForLocale } from "@/server/queries/gate-input-core";
 
 /* ------------------------------------------------------------- territory */
 
 /**
  * The territory an edition's rights must cover.
  *
- * The market row is authoritative (`LocaleMarket.country`); the locale suffix is
- * the fallback for a locale with no market row. The rights grant, the compliance
- * sign-off and the gate evaluation must all mean the SAME territory for the same
- * edition, so this derivation lives in one place and is pinned to the corpus's
- * own mapping by `readiness.test.ts`.
+ * NO LONGER DERIVED HERE. Both this module and the studio layer used to derive
+ * a territory their own way — market row here, locale suffix there — so the two
+ * surfaces could feed different territories to the same gate and disagree about
+ * the same edition. The one derivation now lives in
+ * `@/server/queries/gate-input`, which is what builds every `GateInput` in the
+ * product; this is a re-export so existing callers and `readiness.test.ts` keep
+ * working against the single source.
  */
-export function territoryForLocale(locale: string, market: LocaleMarket | undefined): string {
-  if (market !== undefined) return market.country.toUpperCase();
-  const parts = locale.split("-");
-  const tail = parts[parts.length - 1] ?? "";
-  return tail.length === 2 ? tail.toUpperCase() : locale.toUpperCase();
-}
+export { territoryForLocale };
 
 /**
  * A declaration covers a territory when it names it, or is worldwide.
  *
- * Deliberately identical to `territoryMatches` in `src/engine/gates/evaluate`,
- * which does not export it. `readiness.test.ts` pins the two together against
- * the corpus so this copy cannot drift into a second opinion.
+ * THE ENGINE'S OWN FUNCTION. This used to be a hand-copied duplicate of the
+ * private `territoryMatches` in `src/engine/gates/evaluate`, kept honest only
+ * by a test. `territoryMatches` is exported now, so the copy is gone and the
+ * name here is an alias for the real thing.
  */
-export function territoryCovers(declared: string, wanted: string): boolean {
-  const d = declared.trim().toUpperCase();
-  const w = wanted.trim().toUpperCase();
-  return d === w || d === "*" || d === "WW" || d === "WORLDWIDE";
-}
+export const territoryCovers = territoryMatches;
 
 /** ISO dates compare correctly as strings; a term is inclusive at both ends. */
 export const termContains = (from: string, to: string, on: string): boolean =>

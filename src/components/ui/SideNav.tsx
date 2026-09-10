@@ -32,6 +32,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/allocation", label: "Allocation", hint: "Where the next unit of capital goes" },
   { href: "/audit", label: "Audit", hint: "Who changed what, and when" },
   { href: "/exports", label: "Exports", hint: "Reproducible extracts of what you see" },
+  { href: "/rules", label: "Platform rules", hint: "The rule snapshot every gate and split is read from" },
 ];
 
 function isActive(pathname: string | null, href: string): boolean {
