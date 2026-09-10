@@ -64,6 +64,7 @@ export const CROSSCOURSE_CORPUS: CorpusProvider = {
   rightsDeclarations: corpus.RIGHTS_DECLARATIONS,
   assetClearances: corpus.ASSET_CLEARANCES,
   voiceConsents: corpus.VOICE_CONSENTS,
+  complianceSignoffs: corpus.COMPLIANCE_SIGNOFFS,
   offerOwnership: corpus.OFFER_OWNERSHIP,
   partners: corpus.PARTNERS,
   reviewers: corpus.REVIEWERS,
