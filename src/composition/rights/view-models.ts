@@ -30,9 +30,9 @@ import {
   PROSPECT_NOT_ASSESSED_NOTE,
   clearanceGate,
   rightsGate,
-  type GateInput,
 } from "@/engine/gates/evaluate";
-import { rightsRepositories, signoffsForAuthorizedEditions } from "./data-source";
+import { composeGateInput } from "@/server/queries/gate-input-core";
+import { rightsComplianceSignoffs, rightsRepositories } from "./data-source";
 import {
   DRIFT_MANUAL_RECORD_NOTE,
   buildRightsMatrix,
@@ -41,7 +41,6 @@ import {
   resolveVoiceConsent,
   rollUpReadiness,
   sourceDrift,
-  territoryForLocale,
   type ClearanceRow,
   type RightsCell,
   type RightsReadiness,
@@ -119,6 +118,7 @@ async function loadCore(
   course: Course,
   market: LocaleMarket | undefined,
   evaluatedAt: ISOInstant,
+  signoffs: readonly ComplianceSignoff[],
 ): Promise<EditionRightsCore> {
   const [declarations, clearanceRows, consent, assets] = await Promise.all([
     repos.rights.listDeclarations(ctx, edition.id),
@@ -127,7 +127,29 @@ async function loadCore(
     repos.catalog.listSourceAssets(ctx, course.id),
   ]);
 
-  const territory = territoryForLocale(opportunity.locale, market);
+  // ONE construction. `composeGateInput` in `@/server/queries/gate-input` is
+  // the only place a `GateInput` is built in this product: it settles the
+  // territory (market row first, locale region as the fallback), the declared
+  // payback window and the channel port, so this screen and `/studio` cannot
+  // reach different verdicts for the same edition. This module used to build
+  // the input inline with `signoffs: []`, `requiredPaybackMonths: 0` and a port
+  // that returned `undefined` for every channel — harmless while only the two
+  // rights gates were read here, and a second opinion waiting to happen.
+  const gateInput = composeGateInput({
+    edition,
+    opportunity,
+    course,
+    ...(market === undefined ? {} : { market }),
+    evaluatedAt,
+    rights: declarations,
+    voiceConsents: consent ? [consent] : [],
+    sourceAssets: assets,
+    clearances: clearanceRows,
+    partners: [],
+    signoffs,
+  });
+
+  const territory = gateInput.territory;
   const on = dateOf(evaluatedAt);
   const matrix = buildRightsMatrix({ tier: edition.tier, territory, on, declarations });
   const clearances = resolveClearances(assets, clearanceRows);
@@ -135,30 +157,9 @@ async function loadCore(
   const assessed = opportunity.stage === "committed";
 
   // The blocking verdict is the ENGINE's, not this module's. Only the gate
-  // slices that read rights and clearance data are evaluated here; the other
+  // slices that read rights and clearance data are rendered here; the other
   // four gates belong to other surfaces and are not second-guessed from a
-  // rights screen.
-  const gateInput: GateInput = {
-    stage: opportunity.stage,
-    edition: { id: edition.id, tier: edition.tier, channel: edition.channel },
-    course: {
-      id: course.id,
-      decayClass: course.decayClass,
-      regulatedClaims: course.regulatedClaims,
-    },
-    territory,
-    locale: opportunity.locale,
-    evaluatedAt,
-    rights: declarations,
-    voiceConsents: consent ? [consent] : [],
-    sourceAssets: assets,
-    clearances: clearanceRows,
-    partners: [],
-    signoffs: [],
-    requiredPaybackMonths: 0,
-    channelPort: () => undefined,
-  };
-
+  // rights screen. They are evaluated from the SAME input all the same.
   const gates: readonly GateResult[] = assessed
     ? [rightsGate(gateInput), clearanceGate(gateInput)]
     : [];
@@ -221,6 +222,22 @@ export async function loadRightsOverview(ctx: AuthContext): Promise<RightsOvervi
   const courseById = new Map(courses.map((c) => [String(c.id), c]));
   const marketByLocale = new Map(markets.map((m) => [m.locale, m]));
 
+  // One scoped sign-off read for the whole page. Every id passed in came from
+  // `repos.editions.list`, and the reader re-resolves each through
+  // `editions.get` regardless, so the batch is not a way around the scope.
+  const signoffReader = rightsComplianceSignoffs(ctx, repos);
+  const allSignoffs = await signoffReader.listComplianceSignoffsFor(
+    ctx,
+    editions.map((e) => e.id),
+  );
+  const signoffsByEdition = new Map<string, ComplianceSignoff[]>();
+  for (const s of allSignoffs) {
+    const key = String(s.editionId);
+    const bucket = signoffsByEdition.get(key);
+    if (bucket === undefined) signoffsByEdition.set(key, [s]);
+    else bucket.push(s);
+  }
+
   const cores: EditionRightsCore[] = [];
   for (const edition of editions) {
     const opportunity = opportunityById.get(String(edition.opportunityId));
@@ -236,6 +253,7 @@ export async function loadRightsOverview(ctx: AuthContext): Promise<RightsOvervi
         course,
         marketByLocale.get(opportunity.locale),
         evaluatedAt,
+        signoffsByEdition.get(String(edition.id)) ?? [],
       ),
     );
   }
@@ -333,8 +351,22 @@ export async function loadEditionRights(
   if (course === null) return null;
 
   const market = markets.find((m) => m.locale === opportunity.locale);
-  const core = await loadCore(ctx, repos, edition, opportunity, course, market, evaluatedAt);
-  const signoffs = signoffsForAuthorizedEditions(ctx, [String(edition.id)]);
+  // The scoped repository read, not a `@/corpus` import. `listComplianceSignoffs`
+  // resolves the edition through `editions.get` before returning a row.
+  const signoffs = await rightsComplianceSignoffs(ctx, repos).listComplianceSignoffs(
+    ctx,
+    edition.id,
+  );
+  const core = await loadCore(
+    ctx,
+    repos,
+    edition,
+    opportunity,
+    course,
+    market,
+    evaluatedAt,
+    signoffs,
+  );
   const territorySignoff = signoffs.find((s) => s.territory === core.territory);
 
   return {

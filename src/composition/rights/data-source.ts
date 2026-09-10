@@ -22,18 +22,15 @@
  *    default-denies for party-scoped roles: they see nothing rather than
  *    something wrong.
  *
- * 2. `ComplianceSignoff` HAS NO REPOSITORY METHOD AND NO `CorpusProvider`
- *    FIELD. `RightsRepository` exposes declarations, clearances and voice
- *    consent only, and `CorpusProvider` has no signoffs array, so there is no
- *    scoped path to the row. The rights detail page needs it — a named
- *    reviewer's sign-off for the territory is part of the readiness picture —
- *    so it is read from `@/corpus` directly, filtered to the caller's tenant
- *    and only ever for an edition the repository already returned to this
- *    caller. Authorization therefore still comes from the edition read. This is
- *    a stopgap; the fix is a repository method, which lives in a path this
- *    agent does not own.
+ 2. `ComplianceSignoff` NOW HAS A `CorpusProvider` FIELD AND A SCOPED READER.
+ *    It did not when this surface was built, so sign-offs were read from
+ *    `@/corpus` here — tenant-filtered by hand, but bypassing the repository
+ *    layer, and duplicated by a second hand-filter in the studio layer. That
+ *    stopgap is gone: `complianceSignoffs(ctx)` in `@/server/repositories` is
+ *    the one reader, and it resolves the edition through `editions.get` before
+ *    returning a row, so authorization is the repository's as it should be.
  */
-import type { AuthContext, ComplianceSignoff, Repositories } from "@/contracts";
+import type { AuthContext, Repositories } from "@/contracts";
 import {
   ASSET_CLEARANCES,
   COMPLIANCE_SIGNOFFS,
@@ -48,7 +45,11 @@ import {
   VOICE_CONSENTS,
 } from "@/corpus";
 import { EMPTY_CORPUS, getCorpusProvider, repositories, type CorpusProvider } from "@/server";
-import { createReadOnlyRepositories } from "@/server/repositories";
+import {
+  complianceSignoffs,
+  createReadOnlyRepositories,
+  type ComplianceSignoffRepository,
+} from "@/server/repositories";
 
 /**
  * The rights slice of the corpus, shaped as a `CorpusProvider`. Only the tables
@@ -68,6 +69,7 @@ export function rightsCorpusProvider(): CorpusProvider {
     rightsDeclarations: RIGHTS_DECLARATIONS,
     assetClearances: ASSET_CLEARANCES,
     voiceConsents: VOICE_CONSENTS,
+    complianceSignoffs: COMPLIANCE_SIGNOFFS,
   };
 }
 
@@ -86,16 +88,20 @@ export function rightsRepositories(ctx: AuthContext): Repositories {
 }
 
 /**
- * Sign-offs for editions this caller has already been granted by the repository
- * layer. `editionIds` MUST come from a repository read; passing an unfiltered
- * list would turn this into an unscoped read.
+ * The scoped sign-off reader for a rights surface, over the same repository set
+ * and the same corpus the surface is reading everything else from.
+ *
+ * Nothing here filters by hand any more. `listComplianceSignoffs` resolves the
+ * edition through `editions.get` first, so a caller who cannot reach the
+ * edition gets an empty list rather than a row that was merely hidden.
  */
-export function signoffsForAuthorizedEditions(
+export function rightsComplianceSignoffs(
   ctx: AuthContext,
-  editionIds: readonly string[],
-): readonly ComplianceSignoff[] {
-  const allowed = new Set(editionIds);
-  return COMPLIANCE_SIGNOFFS.filter(
-    (s) => s.tenantId === ctx.tenantId && allowed.has(s.editionId),
-  );
+  repos: Repositories = rightsRepositories(ctx),
+): ComplianceSignoffRepository {
+  return complianceSignoffs(ctx, { repos, corpus: rightsCorpus() });
 }
+
+/** The provider the surface is actually reading: injected when one exists. */
+export const rightsCorpus = (): CorpusProvider =>
+  corpusProviderIsEmpty() ? rightsCorpusProvider() : getCorpusProvider();

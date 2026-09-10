@@ -12,21 +12,18 @@
  *     Integration should hoist this wiring into `src/server`; until it does,
  *     every Wave-2 surface needs its own copy and this is the studio's.
  *
- *  2. `complianceSignoffsFor` — a documented GAP, not a shortcut. `CorpusProvider`
- *     has no `complianceSignoffs` field and `Repositories` has no method that
- *     returns one, so the sign-off rows cannot travel the normal scoped path.
- *     Callers must pass edition ids the repository ALREADY returned for this
- *     AuthContext, so the audience projection still decides what is visible; the
- *     lookup only answers "for an edition you may see, who signed".
+ *  2. `studioComplianceSignoffs(ctx, repos)` — the scoped sign-off reader. This
+ *     used to be `complianceSignoffsFor`, a documented GAP: `CorpusProvider`
+ *     had no `complianceSignoffs` field and `Repositories` no method returning
+ *     one, so the rows were filtered out of `@/corpus` by hand here — and by a
+ *     second, separate hand-filter in the rights layer. The gap is closed. The
+ *     provider carries the rows, `complianceSignoffs(ctx)` in
+ *     `@/server/repositories` is the one reader, and it resolves every edition
+ *     through `editions.get` before returning anything.
  *
  * Every row served from here is SIMULATED. Nothing was scraped or observed.
  */
-import type {
-  AuthContext,
-  ComplianceSignoff,
-  PartnerRole,
-  Repositories,
-} from "@/contracts";
+import type { AuthContext, PartnerRole, Repositories } from "@/contracts";
 import {
   ASSET_CLEARANCES,
   ASSUMPTION_SETS,
@@ -48,7 +45,11 @@ import {
 } from "@/corpus";
 import type { CorpusEditionParty, CorpusProvider } from "@/server";
 import { DEMO_IDENTITIES, storageIsWritable, repositories } from "@/server";
-import { createReadOnlyRepositories } from "@/server/repositories";
+import {
+  complianceSignoffs,
+  createReadOnlyRepositories,
+  type ComplianceSignoffRepository,
+} from "@/server/repositories";
 
 /**
  * The audience-projection join. The corpus does not materialise one, so the two
@@ -91,6 +92,7 @@ export const STUDIO_CORPUS: CorpusProvider = {
   rightsDeclarations: RIGHTS_DECLARATIONS,
   assetClearances: ASSET_CLEARANCES,
   voiceConsents: VOICE_CONSENTS,
+  complianceSignoffs: COMPLIANCE_SIGNOFFS,
   offerOwnership: OFFER_OWNERSHIP,
   partners: PARTNERS,
   reviewers: REVIEWERS,
@@ -111,19 +113,19 @@ export function studioRepositories(ctx: AuthContext): Repositories {
 }
 
 /**
- * Sign-off rows for editions the caller has ALREADY been granted by the
- * repository. See the gap note at the top of this file.
+ * The scoped sign-off reader for a studio surface, over the repository set the
+ * surface is already using and the same corpus behind it.
  */
-export function complianceSignoffsFor(
-  visibleEditionIds: readonly string[],
-): readonly ComplianceSignoff[] {
-  const allowed = new Set(visibleEditionIds);
-  return COMPLIANCE_SIGNOFFS.filter((s) => allowed.has(s.editionId));
+export function studioComplianceSignoffs(
+  ctx: AuthContext,
+  repos: Repositories,
+): ComplianceSignoffRepository {
+  return complianceSignoffs(ctx, { repos, corpus: STUDIO_CORPUS });
 }
 
-/** The one sentence that says why the sign-off lookup is not a repository call. */
+/** What used to be a gap note, kept as the record of how it was closed. */
 export const SIGNOFF_SEAM_NOTE =
-  "Named-reviewer sign-offs are read from the simulated corpus rather than a repository: " +
-  "`Repositories` exposes no sign-off method and `CorpusProvider` carries no sign-off " +
-  "collection. The lookup is restricted to editions this session's repository already " +
-  "returned, so the audience projection still decides what is visible.";
+  "Named-reviewer sign-offs travel the ordinary scoped path: `CorpusProvider` carries a " +
+  "`complianceSignoffs` collection and `complianceSignoffs(ctx)` in `@/server/repositories` " +
+  "reads it, resolving each edition through `editions.get` first. Two surfaces previously " +
+  "filtered `@/corpus` by hand in two different places; they no longer do.";

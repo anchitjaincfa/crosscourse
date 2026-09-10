@@ -20,6 +20,7 @@ import {
   type GateReport,
   type ISODate,
   type ISOInstant,
+  type LocaleMarket,
   type Opportunity,
   type Partner,
   type QualityCheckResult,
@@ -34,45 +35,46 @@ import {
   type ChannelEligibilityPort,
 } from "@/engine/gates/evaluate";
 import { launchReadiness, type LaunchReadiness } from "@/engine/gates/pipeline";
-import { DEFAULT_RULE_SNAPSHOT, isEffectiveOn } from "@/engine/rules";
+import {
+  DEFAULT_REQUIRED_PAYBACK_MONTHS,
+  PAYBACK_SOURCE_NOTE,
+  composeGateInput,
+  defaultChannelPort,
+  territoryForLocale,
+} from "@/server/queries/gate-input-core";
 
 export { PROSPECT_NOT_ASSESSED_NOTE };
 
 /**
  * The payback window the shelf-life gate compares against.
  *
- * A DECLARED STUDIO DEFAULT, not a forecast output. No repository method exposes
- * a per-edition payback figure and no forecast snapshot is on file for these
- * editions, so the studio states the product's own twelve-month contribution
- * horizon and says so on screen. Twelve months is inside the medium (24) and
- * slow (60) half-lives and outside the fast one (9), so a fast-decay source is
- * the case this catches.
+ * MOVED. The number and the sentence explaining it now live in
+ * `@/server/queries/gate-input`, next to the one `GateInput` construction, so
+ * the rights surface cannot pick a different one (it used to pass `0`). These
+ * are re-exports; the value is unchanged at twelve months, and it is still a
+ * DECLARED studio horizon rather than a forecast output.
  */
-export const DECLARED_PAYBACK_MONTHS = 12;
+export const DECLARED_PAYBACK_MONTHS = DEFAULT_REQUIRED_PAYBACK_MONTHS;
 
-export const PAYBACK_SOURCE_NOTE =
-  `Shelf life is checked against a DECLARED ${DECLARED_PAYBACK_MONTHS}-month payback window: the ` +
-  "product's own twelve-month contribution horizon. No forecast snapshot is on file for this " +
-  "edition and no repository method exposes a per-edition payback figure, so this is a stated " +
-  "studio assumption rather than a computed one.";
-
-/** The channel port the gate resolves eligibility through. Pure, never throws. */
-export const channelPort: ChannelEligibilityPort = ({ channel, on }) => {
-  const matches = DEFAULT_RULE_SNAPSHOT.channelEligibility.filter(
-    (r) => r.channel === channel && isEffectiveOn(r, on),
-  );
-  return matches.length === 1 ? matches[0] : undefined;
-};
+export { PAYBACK_SOURCE_NOTE };
 
 /**
- * The territory a locale names. `pt-BR` -> `BR`. When a locale carries no region
- * the locale itself is used, uppercased, so the gate has something explicit to
- * match rather than silently matching everything.
+ * The channel port the gate resolves eligibility through. Pure, never throws.
+ * The shared one, so every surface reads the same rule snapshot.
+ */
+export const channelPort: ChannelEligibilityPort = defaultChannelPort;
+
+/**
+ * The territory a locale names. `pt-BR` -> `BR`.
+ *
+ * A THIN WRAPPER NOW. This was the studio's own derivation and the rights
+ * surface had a different one that consulted the `LocaleMarket` row, so the
+ * same edition could be evaluated against two territories. There is one
+ * derivation, in `@/server/queries/gate-input`; calling it with no market row
+ * reproduces exactly the locale-suffix behaviour this function always had.
  */
 export function territoryOfLocale(locale: string): string {
-  const parts = locale.split("-");
-  const region = parts.length > 1 ? parts[parts.length - 1] : parts[0];
-  return (region ?? locale).toUpperCase();
+  return territoryForLocale(locale);
 }
 
 export interface GateInputBundle {
@@ -86,6 +88,12 @@ export interface GateInputBundle {
   readonly partners: readonly Partner[];
   readonly signoffs: readonly ComplianceSignoff[];
   readonly evaluatedAt: ISOInstant;
+  /**
+   * The market row for the opportunity's locale, when the caller has one. With
+   * it the territory comes from `LocaleMarket.country`; without it, from the
+   * locale's region subtag. Same function either way.
+   */
+  readonly market?: LocaleMarket;
   readonly requiredPaybackMonths?: number;
 }
 
@@ -107,22 +115,26 @@ export function gateReportFor(bundle: GateInputBundle): GateReport {
       blockedCount: 0,
     };
   }
-  return evaluateGates({
-    stage: bundle.opportunity.stage,
-    edition: { id: bundle.edition.id, tier: bundle.edition.tier, channel: bundle.edition.channel },
-    course: { id: course.id, decayClass: course.decayClass, regulatedClaims: course.regulatedClaims },
-    territory: territoryOfLocale(bundle.opportunity.locale),
-    locale: bundle.opportunity.locale,
-    evaluatedAt: bundle.evaluatedAt,
-    rights: bundle.rights,
-    voiceConsents: bundle.voiceConsents,
-    sourceAssets: bundle.sourceAssets,
-    clearances: bundle.clearances,
-    partners: bundle.partners,
-    signoffs: bundle.signoffs,
-    requiredPaybackMonths: bundle.requiredPaybackMonths ?? DECLARED_PAYBACK_MONTHS,
-    channelPort,
-  });
+  // ONE construction, shared with the rights surface. See the module header of
+  // `@/server/queries/gate-input` for the three decisions this settles.
+  return evaluateGates(
+    composeGateInput({
+      edition: bundle.edition,
+      opportunity: bundle.opportunity,
+      course,
+      ...(bundle.market === undefined ? {} : { market: bundle.market }),
+      evaluatedAt: bundle.evaluatedAt,
+      rights: bundle.rights,
+      voiceConsents: bundle.voiceConsents,
+      sourceAssets: bundle.sourceAssets,
+      clearances: bundle.clearances,
+      partners: bundle.partners,
+      signoffs: bundle.signoffs,
+      ...(bundle.requiredPaybackMonths === undefined
+        ? {}
+        : { requiredPaybackMonths: bundle.requiredPaybackMonths }),
+    }),
+  );
 }
 
 export interface StudioReadiness {

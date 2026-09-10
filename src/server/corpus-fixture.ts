@@ -264,6 +264,8 @@ export const FIXTURE_CORPUS: CorpusProvider = {
   rightsDeclarations: [rightsDeclaration],
   assetClearances: [],
   voiceConsents: [],
+  // The fixture records no regulated-claims sign-off: its course is unregulated.
+  complianceSignoffs: [],
   offerOwnership: [ownership],
   partners: [partner],
   reviewers: [reviewer],

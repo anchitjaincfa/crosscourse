@@ -17,7 +17,7 @@
  * /ledger is exactly what importing the shipped report produces.
  */
 import {
-  ASSET_CLEARANCES, ASSUMPTION_SETS, COURSES, CORPUS_VERSION, EDITIONS, MARKETS,
+  ASSET_CLEARANCES, ASSUMPTION_SETS, COMPLIANCE_SIGNOFFS, COURSES, CORPUS_VERSION, EDITIONS, MARKETS,
   OFFER_OWNERSHIP, OPPORTUNITIES, PARTNERS, PIPELINE_STAGE_ROWS, REVIEWERS,
   RIGHTS_DECLARATIONS, SALES_HISTORY, SOURCE_ASSETS, VOICE_CONSENTS,
 } from "@/corpus";
@@ -109,6 +109,9 @@ export function demoLedgerCorpus(): CorpusProvider {
     rightsDeclarations: RIGHTS_DECLARATIONS,
     assetClearances: ASSET_CLEARANCES,
     voiceConsents: VOICE_CONSENTS,
+    // Added with the `CorpusProvider.complianceSignoffs` field. The ledger demo
+    // reads no sign-off, so the honest value is the corpus's own rows.
+    complianceSignoffs: COMPLIANCE_SIGNOFFS,
     offerOwnership: OFFER_OWNERSHIP,
     partners: PARTNERS,
     reviewers: REVIEWERS,
