@@ -209,7 +209,7 @@ describe("the ledger derived from the corpus import rows", () => {
       // Hotmart schedule does not describe, which is the whole point of them.
       if (!event.lines.some((l) => l.kind === "platform_fee")) continue;
       expect(BigInt(row.operatorReceiptMinor)).toBe(
-        operatorReceipt(BigInt(row.grossMinor), row.affiliatePartyId !== undefined),
+        operatorReceipt(BigInt(row.grossMinor), row.affiliatePartyId !== undefined, row.occurredAt),
       );
       checked += 1;
     }
