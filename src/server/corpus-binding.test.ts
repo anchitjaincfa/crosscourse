@@ -213,7 +213,20 @@ describe("the ledger derived from the corpus import rows", () => {
       );
       checked += 1;
     }
-    expect(checked).toBeGreaterThan(100);
+    /*
+     * Coverage is bounded by the rule snapshot, not by the corpus. Round-4 ships
+     * exactly one settlement policy — Hotmart, US producer, BR buyer, USD, card
+     * — so the only rows the engine can re-derive are the BR plan's card sales.
+     * The pt-BR plan's pix/boleto/installment rows and the whole es-ES plan have
+     * no rule on file and reconcile as `unvalidated` by design. Asserting the
+     * exact BR-card population rather than a round number means this test fails
+     * if either the corpus mix or the snapshot's dimensions move.
+     */
+    const priceable = SALES_HISTORY.filter(
+      (r) => r.eventType === "sale" && r.buyerCountry === "BR" && r.paymentMethod === "card",
+    ).length;
+    expect(priceable).toBeGreaterThan(40);
+    expect(checked).toBe(priceable);
   });
 
   it("never pays the affiliate on the gross", () => {
