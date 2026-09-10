@@ -28,11 +28,15 @@ describe("LCG", () => {
 
   it("stays strictly inside (0, 1)", () => {
     const rng = createRng(7);
+    let min = 1;
+    let max = 0;
     for (let i = 0; i < 200_000; i += 1) {
       const u = rng.next();
-      expect(u).toBeGreaterThan(0);
-      expect(u).toBeLessThan(1);
+      if (u < min) min = u;
+      if (u > max) max = u;
     }
+    expect(min).toBeGreaterThan(0);
+    expect(max).toBeLessThan(1);
   });
 
   it("reset replays the stream", () => {
