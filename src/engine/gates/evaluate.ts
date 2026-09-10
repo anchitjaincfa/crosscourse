@@ -126,8 +126,16 @@ export const PROSPECT_NOT_ASSESSED_NOTE =
 
 const asDate = (t: ISOInstant): string => t.slice(0, 10);
 
-/** A declaration covers a territory when it names it, or is worldwide. */
-function territoryMatches(declared: string, wanted: string): boolean {
+/**
+ * A declaration covers a territory when it names it, or is worldwide.
+ *
+ * EXPORTED because it is the product's ONE territory-coverage test. It was
+ * private, so the rights composition layer kept a byte-identical copy called
+ * `territoryCovers` and the studio layer kept its own territory derivation; two
+ * screens could therefore report different gate verdicts for the same edition.
+ * Every caller now imports this function.
+ */
+export function territoryMatches(declared: string, wanted: string): boolean {
   const d = declared.trim().toUpperCase();
   return d === wanted.trim().toUpperCase() || d === "*" || d === "WW" || d === "WORLDWIDE";
 }

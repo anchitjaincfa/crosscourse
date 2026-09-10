@@ -11,7 +11,7 @@
  * is redefined here.
  */
 import type {
-  AssetClearance, AuditEntry, Course, Edition, JournalEntry, LedgerEvent,
+  AssetClearance, AuditEntry, ComplianceSignoff, Course, Edition, JournalEntry, LedgerEvent,
   LocaleMarket, OfferOwnership, Opportunity, Partner, PartnerRole,
   ReconciliationResult, Reviewer, RightsDeclaration, SourceAsset, Statement,
   VoiceConsent,
@@ -59,6 +59,16 @@ export interface CorpusProvider {
   readonly rightsDeclarations: readonly RightsDeclaration[];
   readonly assetClearances: readonly AssetClearance[];
   readonly voiceConsents: readonly VoiceConsent[];
+  /**
+   * Named-reviewer sign-offs on regulated claims.
+   *
+   * ADDED IN INTEGRATION. Before this field existed the rights and studio
+   * surfaces each imported `COMPLIANCE_SIGNOFFS` from `@/corpus` directly,
+   * bypassing the repository layer entirely. `ComplianceSignoff` is a
+   * `@/contracts` type like every other field here; the scoped read over it is
+   * `buildComplianceSignoffRepository` in `./repositories/core`.
+   */
+  readonly complianceSignoffs: readonly ComplianceSignoff[];
   readonly offerOwnership: readonly OfferOwnership[];
   readonly partners: readonly Partner[];
   readonly reviewers: readonly Reviewer[];
@@ -81,6 +91,7 @@ export const EMPTY_CORPUS: CorpusProvider = {
   tenants: [], users: [], courses: [], sourceAssets: [], markets: [],
   opportunities: [], editions: [], editionParties: [], pipelineStages: [],
   rightsDeclarations: [], assetClearances: [], voiceConsents: [],
+  complianceSignoffs: [],
   offerOwnership: [], partners: [], reviewers: [], assumptionSets: [],
   forecastSnapshots: [], experiments: [], ledgerEvents: [], journals: [],
   reconciliation: [], statements: [], auditEntries: [],

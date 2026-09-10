@@ -12,6 +12,10 @@
  */
 import type { AuthContext, Repositories } from "@/contracts";
 import { getCorpusProvider, type CorpusProvider } from "../../corpus-provider";
+import {
+  buildComplianceSignoffRepository,
+  type ComplianceSignoffRepository,
+} from "../core/compliance-signoffs";
 import { buildRepositories } from "../core/factory";
 import { rowsFromCorpus } from "../core/rows";
 import { createMemoryTransport } from "./memory-transport";
@@ -25,6 +29,19 @@ export function createReadOnlyRepositories(
     transport: createMemoryTransport(rowsFromCorpus(corpus)),
     writable: false,
   });
+}
+
+/**
+ * The read-only sign-off reader. Same corpus, same scoping rules, same shape as
+ * the Supabase one — see `../core/compliance-signoffs` for why the rows come
+ * from the corpus provider rather than a table in both modes.
+ */
+export function createReadOnlyComplianceSignoffs(
+  ctx: AuthContext,
+  corpus: CorpusProvider = getCorpusProvider(),
+  repos: Repositories = createReadOnlyRepositories(ctx, corpus),
+): ComplianceSignoffRepository {
+  return buildComplianceSignoffRepository({ ctx, repos, corpus });
 }
 
 export { createMemoryTransport } from "./memory-transport";

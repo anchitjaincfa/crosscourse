@@ -10,5 +10,6 @@ export {
   corpusProviderIsEmpty,
   rightsCorpusProvider,
   rightsRepositories,
-  signoffsForAuthorizedEditions,
+  rightsComplianceSignoffs,
+  rightsCorpus,
 } from "./data-source";
