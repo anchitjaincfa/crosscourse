@@ -18,6 +18,21 @@ export * from "./auth/session";
 export * from "./auth/capabilities";
 export * from "./corpus-provider";
 export { FIXTURE_CORPUS, FIXTURE_IDS } from "./corpus-fixture";
+/**
+ * The corpus seam, closed. This is the one module that imports `@/corpus`;
+ * everything else still goes through the injected `CorpusProvider`.
+ */
+export {
+  bindCorpus,
+  corpusIsBound,
+  corpusRowCounts,
+  corpusSaleFactsIndex,
+  crosscourseCorpusProvider,
+  realSettlementValidator,
+  reconciliationTally,
+  resetCorpusBinding,
+  type CorpusRowCount,
+} from "./corpus-binding";
 export * from "./reconciliation-provider";
 export { seedDatabase } from "./seed";
 export type { SeedOptions, SeedReport } from "./seed";
