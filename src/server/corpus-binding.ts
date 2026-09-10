@@ -745,6 +745,7 @@ function buildCorpus(): BuiltCorpus {
     rightsDeclarations: RIGHTS_DECLARATIONS,
     assetClearances: ASSET_CLEARANCES,
     voiceConsents: VOICE_CONSENTS,
+    complianceSignoffs: COMPLIANCE_SIGNOFFS,
     offerOwnership: OFFER_OWNERSHIP,
     partners: PARTNERS,
     reviewers: REVIEWERS,
